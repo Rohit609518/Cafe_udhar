@@ -31,6 +31,8 @@ const parseAllowedOrigins = () => {
   const configured = process.env.ALLOWED_ORIGINS
     ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim().replace(/\/$/, "")).filter(Boolean)
     : ["http://localhost:5173", "http://localhost:3000"];
+  // Always allow the verified official production frontend origin
+  configured.push("https://cafe-udhar.vercel.app");
   return new Set(configured);
 };
 
