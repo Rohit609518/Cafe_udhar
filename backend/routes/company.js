@@ -328,11 +328,12 @@ router.put(
   })
 );
 
-// DELETE /api/companies/:id — Safe archive if company has transactions; delete otherwise
+// DELETE /api/companies/:id — Permanently delete when ?permanent=true; otherwise archive if it has transactions
 router.delete(
   "/:id",
   asyncHandler(async (req, res) => {
     const { id } = req.params;
+    const permanent = String(req.query.permanent || "").toLowerCase() === "true";
     if (!isValidObjectId(id)) {
       return res.status(400).json({
         success: false,
@@ -352,6 +353,20 @@ router.delete(
       Entry.countDocuments({ company: id }),
       Payment.countDocuments({ company: id }),
     ]);
+
+    if (permanent) {
+      await Promise.all([
+        Entry.deleteMany({ company: id }),
+        Payment.deleteMany({ company: id }),
+        Company.deleteOne({ _id: id }),
+      ]);
+      return res.json({
+        success: true,
+        archived: false,
+        deleted: true,
+        message: `"${company.name}" and its ${entryCount} entries and ${paymentCount} payments were permanently deleted.`,
+      });
+    }
 
     if (entryCount > 0 || paymentCount > 0) {
       company.status = "inactive";

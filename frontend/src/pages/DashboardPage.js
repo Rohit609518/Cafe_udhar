@@ -12,9 +12,10 @@ import {
   RefreshIcon,
   RupeeIcon,
   TeaIcon,
+  TrashIcon,
   WalletIcon,
 } from "../components/Icons";
-import { PageLoader } from "../components/LoadingSpinner";
+import { ButtonSpinner, PageLoader } from "../components/LoadingSpinner";
 import SalesChart from "../components/SalesChart";
 import CompanyFormModal from "../components/CompanyFormModal";
 import EntryFormModal from "../components/EntryFormModal";
@@ -33,6 +34,27 @@ const DashboardPage = () => {
   const [showCompanyModal, setShowCompanyModal] = useState(false);
   const [showEntryModal, setShowEntryModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showClearModal, setShowClearModal] = useState(false);
+  const [clearConfirmText, setClearConfirmText] = useState("");
+  const [clearingAll, setClearingAll] = useState(false);
+
+  const handleClearAllData = async () => {
+    if (clearConfirmText.trim().toUpperCase() !== "CLEAR ALL") return;
+    setClearingAll(true);
+    try {
+      const res = await api.delete("/reports/clear-all", {
+        data: { confirmText: "CLEAR ALL" },
+      });
+      toast.success(res.data.message || "All data cleared successfully.");
+      setShowClearModal(false);
+      setClearConfirmText("");
+      loadDashboard(true);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setClearingAll(false);
+    }
+  };
 
   const loadDashboard = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -134,6 +156,17 @@ const DashboardPage = () => {
           >
             <WalletIcon size={16} />
             <span>Add Payment</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-danger btn-sm"
+            onClick={() => {
+              setClearConfirmText("");
+              setShowClearModal(true);
+            }}
+          >
+            <TrashIcon size={16} />
+            <span>Clear All Data</span>
           </button>
         </div>
       </div>
@@ -497,6 +530,108 @@ const DashboardPage = () => {
           )}
         </div>
       </div>
+
+      {/* Danger Zone: Clear All Data */}
+      <div
+        className="card no-print"
+        style={{
+          borderColor: "#f0ccc8",
+          background: "linear-gradient(180deg, #ffffff 0%, #fef7f6 100%)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "16px",
+          flexWrap: "wrap",
+        }}
+      >
+        <div>
+          <h3 style={{ color: "var(--red)", marginBottom: "4px" }}>
+            Data Reset / Clear All Data
+          </h3>
+          <p className="card-subtitle">
+            Permanently delete all companies, tea &amp; coffee entries, and payments from the database. Your Admin login stays safe.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-danger btn-sm"
+          onClick={() => {
+            setClearConfirmText("");
+            setShowClearModal(true);
+          }}
+        >
+          <TrashIcon size={16} />
+          <span>Clear All Data</span>
+        </button>
+      </div>
+
+      {/* Clear All Data Confirmation Modal */}
+      {showClearModal && (
+        <div
+          className="modal-backdrop no-print"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !clearingAll) {
+              setShowClearModal(false);
+            }
+          }}
+        >
+          <div className="modal-card modal-sm">
+            <div className="modal-header">
+              <div className="confirm-title-row">
+                <span className="confirm-icon-wrap confirm-danger">
+                  <AlertIcon size={20} />
+                </span>
+                <h3>Clear All Data Permanently?</h3>
+              </div>
+            </div>
+            <div className="modal-body" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              <p className="confirm-message">
+                This action will <strong>permanently delete</strong> all{" "}
+                <strong>{cards.totalCompanies || 0} companies</strong>, every tea
+                &amp; coffee entry, and every payment record. This cannot be undone!
+                (Your Admin email &amp; password will stay safe.)
+              </p>
+              <div className="form-group">
+                <label htmlFor="clear-all-confirm">
+                  Type <strong>CLEAR ALL</strong> to confirm
+                </label>
+                <input
+                  id="clear-all-confirm"
+                  type="text"
+                  placeholder="CLEAR ALL"
+                  value={clearConfirmText}
+                  onChange={(e) => setClearConfirmText(e.target.value)}
+                  autoFocus
+                />
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={clearingAll}
+                onClick={() => setShowClearModal(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={
+                  clearingAll ||
+                  clearConfirmText.trim().toUpperCase() !== "CLEAR ALL"
+                }
+                onClick={handleClearAllData}
+              >
+                {clearingAll && <ButtonSpinner />}
+                Delete All Data
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Quick Action Modals */}
       <CompanyFormModal

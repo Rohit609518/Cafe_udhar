@@ -162,6 +162,15 @@ const Layout = ({ children }) => {
             </button>
             <button
               type="button"
+              className="btn btn-secondary btn-sm hide-mobile"
+              onClick={handleLogout}
+              title="Sign out of My Cafe Ledger"
+            >
+              <LogoutIcon size={16} />
+              <span>Logout</span>
+            </button>
+            <button
+              type="button"
               className="icon-btn show-mobile-only"
               onClick={handleLogout}
               aria-label="Logout"

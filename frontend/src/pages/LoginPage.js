@@ -38,28 +38,25 @@ const LoginPage = () => {
     }
   }, [isAuthenticated, navigate, redirectTo]);
 
-  useEffect(() => {
-    let mounted = true;
-    const checkStatus = async () => {
-      try {
-        const { data } = await api.get("/auth/setup-status");
-        if (mounted) {
-          setAdminExists(Boolean(data.adminExists));
-          setSetupCheckFailed(false);
-        }
-      } catch {
-        if (mounted) {
-          setSetupCheckFailed(true);
-          setAdminExists(true);
-        }
-      } finally {
-        if (mounted) setCheckingSetup(false);
+  const checkStatus = async () => {
+    setCheckingSetup(true);
+    try {
+      const { data } = await api.get("/auth/setup-status");
+      if (!data || typeof data !== "object" || typeof data.adminExists !== "boolean") {
+        throw new Error("Invalid API response");
       }
-    };
+      setAdminExists(data.adminExists);
+      setSetupCheckFailed(false);
+    } catch {
+      setSetupCheckFailed(true);
+      setAdminExists(true);
+    } finally {
+      setCheckingSetup(false);
+    }
+  };
+
+  useEffect(() => {
     checkStatus();
-    return () => {
-      mounted = false;
-    };
   }, []);
 
   const handleSubmit = async (e) => {
@@ -176,9 +173,18 @@ const LoginPage = () => {
           </div>
 
           {setupCheckFailed && (
-            <div className="alert alert-warning">
-              Could not reach the API server right now. Verify the backend is
-              running and MongoDB Atlas is connected.
+            <div className="alert alert-warning" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
+              <span>
+                Cannot reach the backend API. Set <code>VITE_API_URL</code> on Vercel (or start the local backend).
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-xs"
+                onClick={checkStatus}
+                disabled={checkingSetup}
+              >
+                Retry
+              </button>
             </div>
           )}
 
@@ -275,8 +281,22 @@ const LoginPage = () => {
                 disabled={submitting}
               >
                 {submitting && <ButtonSpinner />}
-                {adminExists ? "Sign In" : "Complete Admin Setup"}
+                {adminExists ? "Login" : "Create Admin & Login"}
               </button>
+
+              {adminExists && (
+                <p
+                  style={{
+                    marginTop: "6px",
+                    fontSize: "12px",
+                    color: "var(--text-muted)",
+                    textAlign: "center",
+                  }}
+                >
+                  Forgot password? Delete the document in MongoDB&apos;s{" "}
+                  <code>admins</code> collection to create a fresh login.
+                </p>
+              )}
             </form>
           )}
         </div>

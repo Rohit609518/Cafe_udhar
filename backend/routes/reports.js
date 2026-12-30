@@ -710,4 +710,38 @@ router.get(
   })
 );
 
+// DELETE /api/reports/clear-all — Permanently clear all companies, entries & payments (keeps Admin account safe)
+router.delete(
+  "/clear-all",
+  asyncHandler(async (req, res) => {
+    const confirmText =
+      typeof req.body?.confirmText === "string"
+        ? req.body.confirmText.trim().toUpperCase()
+        : "";
+
+    if (confirmText !== "CLEAR ALL") {
+      return res.status(400).json({
+        success: false,
+        message: 'Confirmation required. Please send { confirmText: "CLEAR ALL" }.',
+      });
+    }
+
+    const [entriesRes, paymentsRes, companiesRes] = await Promise.all([
+      Entry.deleteMany({}),
+      Payment.deleteMany({}),
+      Company.deleteMany({}),
+    ]);
+
+    return res.json({
+      success: true,
+      message: `Cleared all data: ${companiesRes.deletedCount} companies, ${entriesRes.deletedCount} entries, and ${paymentsRes.deletedCount} payments deleted. Admin account is safe.`,
+      deleted: {
+        companies: companiesRes.deletedCount,
+        entries: entriesRes.deletedCount,
+        payments: paymentsRes.deletedCount,
+      },
+    });
+  })
+);
+
 module.exports = router;

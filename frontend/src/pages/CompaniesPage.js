@@ -58,11 +58,14 @@ const CompaniesPage = () => {
     return () => clearTimeout(timer);
   }, [loadCompanies]);
 
-  const handleDeleteConfirm = async () => {
+  const handleDeleteConfirm = async (permanent = true) => {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
-      const { data } = await api.delete(`/companies/${deleteTarget._id}`);
+      const url = permanent
+        ? `/companies/${deleteTarget._id}?permanent=true`
+        : `/companies/${deleteTarget._id}`;
+      const { data } = await api.delete(url);
       toast.success(data.message);
       setDeleteTarget(null);
       loadCompanies();
@@ -332,16 +335,33 @@ const CompaniesPage = () => {
 
       <ConfirmModal
         open={Boolean(deleteTarget)}
-        variant={hasHistory ? "warning" : "danger"}
-        title={hasHistory ? "Archive Company?" : "Delete Company?"}
+        variant="danger"
+        title="Delete Company Permanently?"
         message={
           hasHistory
-            ? `"${deleteTarget?.name}" has ${deleteTarget.entryCount} entries and ${deleteTarget.paymentCount} payments. To protect your ledger history, it will be safely archived (marked inactive) instead of permanently deleted.`
-            : `Are you sure you want to permanently delete "${deleteTarget?.name}"? It has no transaction history.`
+            ? `"${deleteTarget?.name}" has ${deleteTarget.entryCount} entries and ${deleteTarget.paymentCount} payments. Deleting it will PERMANENTLY remove the company and ALL its transactions from the database.`
+            : `Are you sure you want to permanently delete "${deleteTarget?.name}"?`
         }
-        confirmText={hasHistory ? "Archive Company" : "Delete Permanently"}
+        details={
+          hasHistory && (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+              <span style={{ fontSize: "12.5px", color: "var(--text-muted)" }}>
+                Want to keep history instead?
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-xs"
+                disabled={deleting}
+                onClick={() => handleDeleteConfirm(false)}
+              >
+                Archive Only (Mark Inactive)
+              </button>
+            </div>
+          )
+        }
+        confirmText="Delete Permanently"
         loading={deleting}
-        onConfirm={handleDeleteConfirm}
+        onConfirm={() => handleDeleteConfirm(true)}
         onCancel={() => setDeleteTarget(null)}
       />
     </div>
