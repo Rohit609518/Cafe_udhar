@@ -3,6 +3,7 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
+const mongoose = require("mongoose");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 
 const { connectDB, disconnectDB } = require("./config/db");
@@ -17,8 +18,8 @@ const reportRoutes = require("./routes/reports");
 
 const app = express();
 
-// Trust proxy in production (Render / reverse proxies) for accurate rate limiting
-if (process.env.NODE_ENV === "production") {
+// Trust proxy in production / Vercel serverless for accurate rate limiting
+if (process.env.NODE_ENV === "production" || process.env.VERCEL) {
   app.set("trust proxy", 1);
 }
 
@@ -82,6 +83,35 @@ const authLimiter = rateLimit({
 app.use(express.json({ limit: "100kb" }));
 app.use(sanitizeBody);
 
+// Cached MongoDB connector for serverless (Vercel) & lazy reconnects
+let dbConnectPromise = null;
+const ensureDB = async (_req, res, next) => {
+  if (process.env.NODE_ENV === "test") return next();
+  if (mongoose.connection.readyState === 1) return next();
+  if (!process.env.MONGO_URI) {
+    return res.status(503).json({
+      success: false,
+      message: "Database is not configured on server (MONGO_URI missing).",
+    });
+  }
+  try {
+    if (!dbConnectPromise) {
+      dbConnectPromise = connectDB().catch((err) => {
+        dbConnectPromise = null;
+        throw err;
+      });
+    }
+    await dbConnectPromise;
+    return next();
+  } catch (err) {
+    console.error("Database connection error:", err.message);
+    return res.status(503).json({
+      success: false,
+      message: "Database connection failed. Check MONGO_URI and Atlas access.",
+    });
+  }
+};
+
 // Health check endpoints (no secrets exposed)
 app.get("/", (_req, res) => {
   res.json({
@@ -96,12 +126,15 @@ app.get("/api/health", (_req, res) => {
   res.json({
     success: true,
     status: "ok",
+    dbConnected: mongoose.connection.readyState === 1,
+    mongoUriConfigured: Boolean(process.env.MONGO_URI),
+    jwtConfigured: Boolean(process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 16),
     timestamp: new Date().toISOString(),
   });
 });
 
-// API Routes
-app.use("/api", apiLimiter);
+// API Routes (ensureDB connects lazily on Vercel serverless cold starts)
+app.use("/api", apiLimiter, ensureDB);
 app.use("/api/auth", authLimiter, authRoutes);
 app.use("/api/companies", companyRoutes);
 app.use("/api/entries", entryRoutes);
@@ -157,4 +190,8 @@ if (require.main === module) {
   startServer();
 }
 
-module.exports = { app, startServer };
+// Export Express app directly for Vercel Serverless Functions,
+// while preserving `{ app, startServer }` compatibility via properties.
+app.app = app;
+app.startServer = startServer;
+module.exports = app;
