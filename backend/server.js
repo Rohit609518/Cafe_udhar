@@ -105,9 +105,26 @@ const ensureDB = async (_req, res, next) => {
     return next();
   } catch (err) {
     console.error("Database connection error:", err.message);
+    const msg = String(err.message || "");
+    let code = "CONNECTION_ERROR";
+    let hint = "Check MONGO_URI format and MongoDB Atlas settings.";
+    if (/bad auth|authentication failed/i.test(msg)) {
+      code = "AUTH_FAILED";
+      hint = "Username or password in Vercel's MONGO_URI is wrong.";
+    } else if (/127\.0\.0\.1|localhost/i.test(msg)) {
+      code = "LOCAL_URI_ON_CLOUD";
+      hint = "Vercel's MONGO_URI points to localhost/127.0.0.1 instead of MongoDB Atlas.";
+    } else if (/querySrv/i.test(msg)) {
+      code = "DNS_ERROR";
+      hint = "Atlas cluster hostname could not be resolved.";
+    } else if (/ServerSelection|ETIMEDOUT|whitelist|allowlist/i.test(msg)) {
+      code = "NETWORK_BLOCKED";
+      hint = "Add 0.0.0.0/0 in MongoDB Atlas -> Network Access.";
+    }
     return res.status(503).json({
       success: false,
-      message: "Database connection failed. Check MONGO_URI and Atlas access.",
+      code,
+      message: `Database connection failed: ${hint}`,
     });
   }
 };
