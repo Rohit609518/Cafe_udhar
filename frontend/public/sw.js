@@ -1,5 +1,5 @@
-const CACHE_NAME = "my-cafe-ledger-v2";
-const STATIC_ASSETS = ["/", "/index.html", "/manifest.json", "/icons/icon.svg"];
+const CACHE_NAME = "my-cafe-ledger-v3";
+const STATIC_ASSETS = ["/", "/index.html", "/icons/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -28,10 +28,11 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  // Never intercept cross-origin requests, API calls, or non-http(s) requests
+  // Never intercept cross-origin requests, API calls, manifest, or non-http(s) requests
   if (
     url.origin !== self.location.origin ||
     url.pathname.startsWith("/api/") ||
+    url.pathname === "/manifest.json" ||
     !url.protocol.startsWith("http")
   ) {
     return;
