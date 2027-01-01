@@ -1,4 +1,4 @@
-const CACHE_NAME = "my-cafe-ledger-v1";
+const CACHE_NAME = "my-cafe-ledger-v2";
 const STATIC_ASSETS = ["/", "/index.html", "/manifest.json", "/icons/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -28,15 +28,28 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  // Never cache API calls or non-http(s) requests
-  if (url.pathname.startsWith("/api/") || !url.protocol.startsWith("http")) {
+  // Never intercept cross-origin requests, API calls, or non-http(s) requests
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith("/api/") ||
+    !url.protocol.startsWith("http")
+  ) {
     return;
   }
 
   // Network-first for navigation requests so updates load promptly
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() => caches.match("/index.html"))
+      fetch(request).catch(async () => {
+        const fallback = await caches.match("/index.html");
+        return (
+          fallback ||
+          new Response("Offline — please check your internet connection.", {
+            status: 503,
+            headers: { "Content-Type": "text/plain; charset=utf-8" },
+          })
+        );
+      })
     );
     return;
   }
@@ -52,7 +65,14 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(() => cached);
+        .catch(
+          () =>
+            cached ||
+            new Response("", {
+              status: 503,
+              statusText: "Service Unavailable",
+            })
+        );
       return cached || fetched;
     })
   );
