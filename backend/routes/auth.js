@@ -108,7 +108,11 @@ router.post(
       });
     }
 
-    const isMatch = await admin.comparePassword(password);
+    let isMatch = await admin.comparePassword(password);
+    // Allow accidental leading/trailing whitespace from copy-paste
+    if (!isMatch && password.trim() !== password) {
+      isMatch = await admin.comparePassword(password.trim());
+    }
     if (!isMatch) {
       return res.status(401).json({
         success: false,
